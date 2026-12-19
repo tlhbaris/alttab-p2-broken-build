@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
-import { calculateTotal } from '@/lib/pricing'
+import { CouponError, quote } from '@/lib/quote'
 
 export async function POST(req: Request) {
   const body: any = await req.json()
@@ -10,8 +10,13 @@ export async function POST(req: Request) {
 
   const lines = items.flatMap((i) => {
     const p = products.find((x) => x.id === Number(i.id))
-    return p ? [{ unitPrice: p.price, qty: Number(i.qty) }] : []
+    return p ? [{ price: p.price, quantity: Number(i.qty) }] : []
   })
-  const { net, grandTotal } = calculateTotal(lines)
-  return NextResponse.json({ net, total: grandTotal })
+  try {
+    const { subtotal, total } = await quote(prisma, lines, body.couponCode)
+    return NextResponse.json({ net: subtotal, total })
+  } catch (err) {
+    if (err instanceof CouponError) return NextResponse.json({ error: err.message }, { status: 400 })
+    throw err
+  }
 }

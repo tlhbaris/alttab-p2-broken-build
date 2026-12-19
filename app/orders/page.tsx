@@ -1,19 +1,17 @@
 import Link from 'next/link'
-import { cookies } from 'next/headers'
+import { customerSession } from '@/lib/customer'
 import prisma from '@/lib/db'
 import { formatTL } from '@/utils/money'
 import { order_status_label } from '@/utils/order_utils'
 import { formatDate } from '@/helpers/date_helpers'
-import { CUSTOMER_COOKIE, DEFAULT_CUSTOMER_ID } from '@/lib/config'
 
 export const dynamic = 'force-dynamic'
 
 export default async function OrdersPage() {
-  const store = await cookies()
-  const customerId = Number(store.get(CUSTOMER_COOKIE)?.value || DEFAULT_CUSTOMER_ID)
+  const { owner } = await customerSession()
 
-  const orders = await prisma.order.findMany({
-    where: { customerId },
+  const orders = !owner ? [] : await prisma.order.findMany({
+    where: owner,
     include: { items: true },
     orderBy: { createdAt: 'desc' },
   })

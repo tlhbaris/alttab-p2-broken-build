@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
-import { cookies } from 'next/headers'
-import { CUSTOMER_COOKIE, DEFAULT_CUSTOMER_ID } from '@/lib/config'
+import { customerSession } from '@/lib/customer'
+import CancelOrder from '@/components/CancelOrder'
 import prisma from '@/lib/db'
 import { formatTL } from '@/utils/money'
 import { order_status_label } from '@/utils/order_utils'
@@ -10,10 +10,11 @@ export const dynamic = 'force-dynamic'
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const customerId = Number((await cookies()).get(CUSTOMER_COOKIE)?.value || DEFAULT_CUSTOMER_ID)
+  const { owner } = await customerSession()
+  if (!owner || !Number.isSafeInteger(Number(id))) notFound()
   const order = await prisma.order.findUnique({
-    where: { id: Number(id), customerId },
-    include: { items: { include: { product: true } }, customer: true },
+    where: { id: Number(id), ...owner },
+    include: { items: { include: { product: true } } },
   })
   if (!order) notFound()
 
@@ -23,7 +24,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     <div>
       <h1>Sipariş #{order.id}</h1>
       <p className="muted">
-        {formatDate(order.createdAt)} · {order.customer.full_name || order.customer.email} ·{' '}
+        {formatDate(order.createdAt)} ·{' '}
         {order_status_label(order.status)}
       </p>
       <table>
@@ -57,15 +58,17 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </div>
         {indirim > 0 && (
           <div>
-            <span>İndirim</span>
+            <span>Toplam indirim</span>
             <span>-{formatTL(indirim)}</span>
           </div>
         )}
+        {order.couponCode && <p>İndirime dahil: {order.couponCode} ({formatTL(order.couponDiscount)})</p>}
         <div className="grand">
           <span>Genel toplam</span>
           <span>{formatTL(genelToplam)}</span>
         </div>
       </div>
+      {order.status === 'PENDING' && <CancelOrder id={order.id} />}
     </div>
   )
 }

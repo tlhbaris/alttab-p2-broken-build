@@ -20,4 +20,13 @@ input, select { padding: 7px; border: 1px solid #ccc; border-radius: 4px; }
 .alert { padding: 10px; border-radius: 4px; margin: 12px 0; }
 .alert.ok { background: #e3f4e1; }
 .alert.err { background: #fbe3e3; }
-form.row { display: flex; gap: 8px; margin-bottom: 16px; }
+form.row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+form.row input { min-width: 0; flex: 1 1 130px; }
+.low-stock { background: #fff2d5; color: #713b00; box-shadow: inset 4px 0 #d18a11; }
+.low-stock ul { margin: 6px 0 0; }
+label [role="alert"] { display: block; color: #9d2424; margin-top: 4px; }
+button:disabled { cursor: not-allowed; opacity: .65; }
+@media (max-width: 640px) {
+  header { flex-wrap: wrap; gap: 12px; padding: 12px; }
+  table { display: block; overflow-x: auto; }
+}

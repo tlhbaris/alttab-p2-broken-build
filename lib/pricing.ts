@@ -15,6 +15,7 @@ export interface PriceLine {
 export interface PriceResult {
   net: number
   discount: number
+  couponDiscount: number
   kdv: number
   grandTotal: number
 }
@@ -22,12 +23,14 @@ export interface PriceResult {
 export function calculateTotal(lines: PriceLine[], couponPercent = 0): PriceResult {
   const net = lines.reduce((sum, l) => sum + toKurus(l.unitPrice) * l.qty, 0)
   const volume = net >= toKurus(DISCOUNT_THRESHOLD) ? Math.round(net * DISCOUNT_RATE) : 0
-  const discount = volume + Math.round(applyCoupon(net - volume, couponPercent))
+  const couponDiscount = Math.round(applyCoupon(net - volume, couponPercent))
+  const discount = volume + couponDiscount
   const kdv = Math.round((net - discount) * TAX_RATE)
 
   return {
     net: fromKurus(net),
     discount: fromKurus(discount),
+    couponDiscount: fromKurus(couponDiscount),
     kdv: fromKurus(kdv),
     grandTotal: fromKurus(net - discount + kdv),
   }
