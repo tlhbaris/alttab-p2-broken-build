@@ -1,13 +1,25 @@
 DUKKAN - gelistirici notlari
 ============================
-son guncelleme: 2023-04 (Kaan)
 
 Kurulum
 -------
-  npm install
-  npx prisma migrate dev
-  npx prisma db seed
+  Node.js 22 LTS, npm 10 ve Git kurun. Yeni terminalde kontrol edin:
+  node -v
+  npm -v
+  git --version
+  Windows PowerShell betikleri engelliyorsa npm.cmd ve npx.cmd kullanin.
+
+  npm ci
+  npx prisma generate
+  Gelistirme icin DATABASE_URL degerini ayri bir SQLite dosyasina ayarlayin.
+  PowerShell ornegi: $env:DATABASE_URL = 'file:./local.db'
+  npm run setup
   npm run dev   -> http://localhost:3000
+  Sunucuyu durdurduktan sonra: npm test ve npm run build
+
+  setup semayi esler; demo verisi yalnizca bos veritabanina eklenir.
+  db:reset ayri ve veri silen bir komuttur. Sadece gecici gelistirme
+  veritabaninda, hedef dosyayi kontrol ettikten sonra kullanin.
 
 Admin sifresi icin Burak'a sor.
 
@@ -21,12 +33,16 @@ Mimari (kisaca)
   Baska yerde toplam hesaplamayin, KDV ve indirim kurallari orada.
   Kupon icin applyCoupon() da hazir, sadece UI'a baglanmasi lazim.
 
-- KDV %18. Hacim indirimi pricing.ts icinde tanimli.
+- lib/config.ts: 1000 TL ve uzerinde %10 indirim, sonra %20 KDV.
+  Birim fiyat kurusa yuvarlanir ve adetle carpilir. Ara toplamdan
+  hesaplanan indirim ve kalan tutarin KDV'si ayri ayri en yakin
+  kurusa yuvarlanir (yarim yukari). Eski siparislerde kayitli tutar gosterilir.
 
-- Sepet client tarafinda localStorage'da tutulur ("cart" key).
+- Sepet "cart" cerezinde tutulur.
 
 - Checkout akisi:
-    /cart  ->  POST /api/checkout  ->  siparis olusur, stok duser
+    /cart -> /checkout -> POST /api/orders -> siparis olusur, stok duser
+    POST /api/checkout sadece fiyat hesaplar.
   Stok dusumu siparis kaydiyla ayni transaction icinde yapilir,
   yani eszamanli siparislerde stok eksiye dusmez.
 
@@ -35,7 +51,7 @@ Mimari (kisaca)
 - Admin: /admin sayfasi ve /api/admin/* endpointleri middleware.ts
   ile korunuyor, login olmadan erisilemez.
 
-- Siparis iptali: v0.4'te gelecek.
+- POST /api/orders/[id]/cancel: PENDING siparisi iptal eder ve stogu iade eder.
 
 Klasorler
 ---------
@@ -51,7 +67,7 @@ Testler
 Yapilacaklar
 ------------
   [ ] kupon kodu (Coupon tablosu hazir)
-  [ ] siparis iptali + stok iadesi
+  [ ] siparis iptali arayuzu
   [ ] aramada kategori filtresi
   [ ] admin: dusuk stok uyarisi
   [ ] checkout'ta duzgun hata mesajlari

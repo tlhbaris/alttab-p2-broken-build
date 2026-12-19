@@ -1,15 +1,7 @@
-export function calcCartTotal(items: any[]) {
-  const subtotal = items.reduce((acc, i) => acc + i.product.price * i.quantity, 0)
-  const discount = subtotal >= 1000 ? subtotal * 0.1 : 0
-  const tax = (subtotal - discount) * 0.2
-  const total = subtotal - discount + tax
+import { computeOrderTotals } from '@/utils/order_utils'
 
-  return {
-    subtotal: +subtotal.toFixed(2),
-    discount: +discount.toFixed(2),
-    tax: +tax.toFixed(2),
-    total: +total.toFixed(2),
-  }
+export function calcCartTotal(items: { product: { price: number }; quantity: number }[]) {
+  return computeOrderTotals(items.map(({ product, quantity }) => ({ price: product.price, quantity })))
 }
 
 export function cartItemCount(items: any[]) {

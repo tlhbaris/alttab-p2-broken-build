@@ -16,25 +16,19 @@ const products = [
 ]
 
 async function main() {
-  await prisma.orderItem.deleteMany()
-  await prisma.order.deleteMany()
-  await prisma.customer.deleteMany()
-  await prisma.product.deleteMany()
-  await prisma.coupon.deleteMany()
-  await prisma.$executeRawUnsafe('DELETE FROM sqlite_sequence')
+  await prisma.$transaction(async (tx) => {
+    // Demo data belongs only in an empty shop, even if seeded products were renamed.
+    if (await tx.product.count() || await tx.customer.count() || await tx.coupon.count()) return
 
-  for (const p of products) {
-    await prisma.product.create({ data: p })
-  }
-
-  await prisma.customer.create({ data: { email: 'demo@example.com', full_name: 'Demo Müşteri' } })
-
-  await prisma.coupon.createMany({
-    data: [
-      { code: 'HOSGELDIN10', percent: 10, active: true },
-      { code: 'YILBASI25', percent: 25, active: true, minTotal: 500, expiresAt: new Date('2027-01-15') },
-      { code: 'ESKI2023', percent: 30, active: false },
-    ],
+    await tx.product.createMany({ data: products })
+    await tx.customer.create({ data: { email: 'demo@example.com', full_name: 'Demo Müşteri' } })
+    await tx.coupon.createMany({
+      data: [
+        { code: 'HOSGELDIN10', percent: 10, active: true },
+        { code: 'YILBASI25', percent: 25, active: true, minTotal: 500, expiresAt: new Date('2027-01-15') },
+        { code: 'ESKI2023', percent: 30, active: false },
+      ],
+    })
   })
 
   console.log('seed ok')
