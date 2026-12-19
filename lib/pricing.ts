@@ -4,7 +4,8 @@
  * Sepet ve sipariş tutarları bu modül üzerinden hesaplanır.
  * Kupon desteği için applyCoupon hazır.
  */
-import { TAX_RATE } from './config'
+import { DISCOUNT_RATE, DISCOUNT_THRESHOLD, TAX_RATE } from './config'
+import { fromKurus, toKurus } from '@/utils/money'
 
 export interface PriceLine {
   unitPrice: number
@@ -18,28 +19,17 @@ export interface PriceResult {
   grandTotal: number
 }
 
-const VOLUME_DISCOUNT_LIMIT = 500
-const VOLUME_DISCOUNT = 0.05
-
 export function calculateTotal(lines: PriceLine[], couponPercent = 0): PriceResult {
-  const net = lines.reduce((sum, l) => sum + l.unitPrice * l.qty, 0)
-
-  let discount = 0
-  if (net >= VOLUME_DISCOUNT_LIMIT) {
-    discount += net * VOLUME_DISCOUNT
-  }
-  if (couponPercent > 0) {
-    discount += applyCoupon(net, couponPercent)
-  }
-
-  const kdv = (net - discount) * TAX_RATE
-  const grandTotal = net - discount + kdv
+  const net = lines.reduce((sum, l) => sum + toKurus(l.unitPrice) * l.qty, 0)
+  const volume = net >= toKurus(DISCOUNT_THRESHOLD) ? Math.round(net * DISCOUNT_RATE) : 0
+  const discount = volume + Math.round(applyCoupon(net - volume, couponPercent))
+  const kdv = Math.round((net - discount) * TAX_RATE)
 
   return {
-    net: Number(net.toFixed(2)),
-    discount: Number(discount.toFixed(2)),
-    kdv: Number(kdv.toFixed(2)),
-    grandTotal: Number(grandTotal.toFixed(2)),
+    net: fromKurus(net),
+    discount: fromKurus(discount),
+    kdv: fromKurus(kdv),
+    grandTotal: fromKurus(net - discount + kdv),
   }
 }
 

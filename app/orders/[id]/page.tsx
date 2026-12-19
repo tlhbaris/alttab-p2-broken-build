@@ -1,4 +1,6 @@
 import { notFound } from 'next/navigation'
+import { cookies } from 'next/headers'
+import { CUSTOMER_COOKIE, DEFAULT_CUSTOMER_ID } from '@/lib/config'
 import prisma from '@/lib/db'
 import { formatTL } from '@/utils/money'
 import { order_status_label } from '@/utils/order_utils'
@@ -8,19 +10,14 @@ export const dynamic = 'force-dynamic'
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  const customerId = Number((await cookies()).get(CUSTOMER_COOKIE)?.value || DEFAULT_CUSTOMER_ID)
   const order = await prisma.order.findUnique({
-    where: { id: Number(id) },
+    where: { id: Number(id), customerId },
     include: { items: { include: { product: true } }, customer: true },
   })
   if (!order) notFound()
 
-  const subtotal = order.items.reduce((s, it) => s + it.unitPrice * it.quantity, 0)
-  const kdv = Math.floor(subtotal * 0.2 * 100) / 100
-  let indirim = 0
-  if (subtotal > 1000) {
-    indirim = Math.floor((subtotal + kdv) * 0.1 * 100) / 100
-  }
-  const genelToplam = Math.floor((subtotal + kdv - indirim) * 100) / 100
+  const { subtotal, tax: kdv, discount: indirim, total: genelToplam } = order
 
   return (
     <div>

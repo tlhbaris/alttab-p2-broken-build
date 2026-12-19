@@ -1,3 +1,5 @@
+import { TAX_RATE } from '@/lib/config'
+
 const fmt = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' })
 
 export function formatTL(amount: number): string {
@@ -16,4 +18,4 @@ export function fromKurus(k: number) {
   return k / 100
 }
 
-export const applyKdv = (n: number, rate = 0.18) => n * (1 + rate)
+export const applyKdv = (n: number, rate = TAX_RATE) => fromKurus(toKurus(n) + Math.round(toKurus(n) * rate))

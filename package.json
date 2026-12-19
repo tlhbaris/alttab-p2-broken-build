@@ -9,7 +9,8 @@
     "test": "vitest run",
     "db:push": "prisma db push",
     "seed": "tsx prisma/seed.ts",
-    "setup": "prisma db push && tsx prisma/seed.ts"
+    "setup": "prisma db push --skip-generate && tsx prisma/seed.ts",
+    "db:reset": "prisma migrate reset --skip-seed && npm run setup"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
