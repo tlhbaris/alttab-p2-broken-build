@@ -2,16 +2,29 @@ import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { getCart, saveCart } from '@/lib/cart'
 import { addToCart } from '@/utils/cart_cookie'
+import { CouponError, quote } from '@/lib/quote'
+import { calcCartTotal } from '@/helpers/cartHelpers'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET() {
+export async function GET(req: Request) {
   const lines = await getCart()
   const products = await prisma.product.findMany({ where: { id: { in: lines.map((l) => l.productId) } } })
-  const items = lines
-    .map((l) => ({ ...l, product: products.find((p) => p.id === l.productId) }))
-    .filter((x) => x.product)
-  return NextResponse.json({ items })
+  const items = lines.flatMap((line) => {
+    const product = products.find((p) => p.id === line.productId)
+    return product ? [{ ...line, product }] : []
+  })
+  const code = new URL(req.url).searchParams.get('couponCode')
+  if (code && items.length) {
+    try {
+      const totals = await quote(prisma, items.map(({ product, quantity }) => ({ price: product.price, quantity })), code)
+      return NextResponse.json({ items, totals })
+    } catch (err) {
+      if (!(err instanceof CouponError)) throw err
+      return NextResponse.json({ items, totals: calcCartTotal(items), error: err.message })
+    }
+  }
+  return NextResponse.json({ items, totals: calcCartTotal(items) })
 }
 
 export async function POST(req: Request) {

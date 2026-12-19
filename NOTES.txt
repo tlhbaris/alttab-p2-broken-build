@@ -21,7 +21,8 @@ Kurulum
   db:reset ayri ve veri silen bir komuttur. Sadece gecici gelistirme
   veritabaninda, hedef dosyayi kontrol ettikten sonra kullanin.
 
-Admin sifresi icin Burak'a sor.
+Yonetici girisi icin sunucuda ADMIN_PASSWORD tanimla. Tanimli degilse
+giris kapali kalir. Sifreyi istemciye veya surum kontrolune ekleme.
 
 
 Mimari (kisaca)
@@ -31,7 +32,7 @@ Mimari (kisaca)
 - FIYAT HESAPLAMA: sepet, siparis ve fatura tutarlari TEK YERDEN,
   lib/pricing.ts -> calculateTotal() uzerinden hesaplanir.
   Baska yerde toplam hesaplamayin, KDV ve indirim kurallari orada.
-  Kupon icin applyCoupon() da hazir, sadece UI'a baglanmasi lazim.
+  lib/quote.ts kuponu dogrular. Hacim indiriminden sonra kupon uygulanir.
 
 - lib/config.ts: 1000 TL ve uzerinde %10 indirim, sonra %20 KDV.
   Birim fiyat kurusa yuvarlanir ve adetle carpilir. Ara toplamdan
@@ -48,8 +49,11 @@ Mimari (kisaca)
 
 - Arama: /api/search, Prisma findMany + contains ile.
 
-- Admin: /admin sayfasi ve /api/admin/* endpointleri middleware.ts
-  ile korunuyor, login olmadan erisilemez.
+- Admin: /admin giris formunu gosterir. Urun ve stok uclari imzali
+  yonetici cerezini lib/admin.ts ile sunucuda denetler.
+
+- Misafir siparisleri 30 gunluk tarayici cereziyle sinirli. Eski, oturum
+  bilgisi olmayan kayitlara yalnizca e-posta veya musteri no ile erisilmez.
 
 - POST /api/orders/[id]/cancel: PENDING siparisi iptal eder ve stogu iade eder.
 
@@ -63,11 +67,3 @@ Klasorler
 Testler
 -------
   npm test   (hepsi yesil olmali, PR'dan once calistirin!)
-
-Yapilacaklar
-------------
-  [ ] kupon kodu (Coupon tablosu hazir)
-  [ ] siparis iptali arayuzu
-  [ ] aramada kategori filtresi
-  [ ] admin: dusuk stok uyarisi
-  [ ] checkout'ta duzgun hata mesajlari

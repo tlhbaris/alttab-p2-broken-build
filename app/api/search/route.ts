@@ -7,13 +7,14 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
   const q = (searchParams.get('q') || '').trim()
 
-  if (!q) {
-    const all = await prisma.product.findMany({ orderBy: { id: 'asc' } })
-    return NextResponse.json(all)
-  }
-
-  const sql = `SELECT * FROM Product WHERE name LIKE '%${q}%' OR description LIKE '%${q}%' ORDER BY name`
-  const rows: any = await prisma.$queryRawUnsafe(sql)
+  const category = searchParams.get('category') || undefined
+  const rows = await prisma.product.findMany({
+    where: {
+      category,
+      OR: q ? [{ name: { contains: q } }, { description: { contains: q } }] : undefined,
+    },
+    orderBy: q ? { name: 'asc' } : { id: 'asc' },
+  })
 
   return NextResponse.json(rows)
 }

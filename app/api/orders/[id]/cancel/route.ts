@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
-import { CUSTOMER_COOKIE } from '@/lib/config'
+import { customerSession } from '@/lib/customer'
 import prisma from '@/lib/db'
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const customerId = Number((await cookies()).get(CUSTOMER_COOKIE)?.value)
-  if (!customerId) return NextResponse.json({ error: 'Müşteri bilgisi gerekli' }, { status: 401 })
-  const where = { id: Number(id), customerId }
+  const { owner } = await customerSession()
+  if (!owner) return NextResponse.json({ error: 'Müşteri bilgisi gerekli' }, { status: 401 })
+  if (!Number.isSafeInteger(Number(id))) return NextResponse.json({ error: 'Sipariş bulunamadı.' }, { status: 404 })
+  const where = { id: Number(id), ...owner }
   try {
     const order = await prisma.$transaction(async (tx) => {
       const { count } = await tx.order.updateMany({
@@ -22,10 +22,13 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
           data: { stock: { increment: item.quantity } },
         })
       }
-      return tx.order.findUniqueOrThrow({ where })
+      return tx.order.findUniqueOrThrow({ where, omit: { sessionHash: true } })
     })
     if (!order) {
-      return NextResponse.json({ error: 'Yalnızca hazırlanan kendi siparişinizi iptal edebilirsiniz.' }, { status: 409 })
+      const existing = await prisma.order.findUnique({ where, select: { status: true } })
+      if (!existing) return NextResponse.json({ error: 'Sipariş bulunamadı.' }, { status: 404 })
+      const error = existing.status === 'CANCELLED' ? 'Sipariş zaten iptal edilmiş.' : 'Yalnızca hazırlanıyor durumundaki siparişler iptal edilebilir.'
+      return NextResponse.json({ error }, { status: 409 })
     }
     return NextResponse.json(order)
   } catch (err) {

@@ -7,31 +7,37 @@ import { formatTL } from '@/utils/money'
 export default function ProductList() {
   const [products, setProducts] = useState<any[]>([])
   const [q, setQ] = useState('')
+  const [categories, setCategories] = useState<string[]>([])
+  const [filter, setFilter] = useState({ q: '', category: '' })
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch('/api/products')
+    const controller = new AbortController()
+    setLoading(true)
+    fetch('/api/search?' + new URLSearchParams(filter), { signal: controller.signal })
       .then((r) => r.json())
-      .then((data) => {
+      .then((data: { category: string }[]) => {
+        if (!filter.q && !filter.category) {
+          setCategories([...new Set(data.map((p) => p.category))].sort((a, b) => a.localeCompare(b, 'tr')))
+        }
         setProducts(data)
         setLoading(false)
       })
-  }, [])
-
-  async function onSearch(e: any) {
-    e.preventDefault()
-    setLoading(true)
-    const res = await fetch('/api/search?q=' + encodeURIComponent(q))
-    const data = await res.json()
-    setProducts(data)
-    setLoading(false)
-  }
+      .catch(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [filter])
 
   return (
     <div>
-      <form className="row" onSubmit={onSearch}>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); setFilter({ ...filter, q }) }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ürün ara..." style={{ flex: 1 }} />
-        <button type="submit">Ara</button>
+        <select aria-label="Kategori" value={filter.category} onChange={(e) => setFilter({ q, category: e.target.value })}>
+          <option value="">Tümü</option>
+          {categories.map((category) => <option key={category}>{category}</option>)}
+        </select>
+        <button type="submit" disabled={loading}>Ara</button>
       </form>
       {loading && <p className="muted">Yükleniyor...</p>}
       {!loading && products.length === 0 && <p>Sonuç bulunamadı.</p>}

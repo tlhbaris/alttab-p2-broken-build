@@ -1,25 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { formatTL } from '@/utils/money'
-import { calcCartTotal } from '@/helpers/cartHelpers'
-import { DISCOUNT_RATE, TAX_RATE } from '@/lib/config'
+import { useCart } from '@/components/useCart'
+import { TAX_RATE } from '@/lib/config'
 
 export default function CartPage() {
-  const [items, setItems] = useState<any[]>([])
-  const [loaded, setLoaded] = useState(false)
-
-  async function load() {
-    const res = await fetch('/api/cart', { cache: 'no-store' })
-    const data = await res.json()
-    setItems(data.items || [])
-    setLoaded(true)
-  }
-
-  useEffect(() => {
-    load()
-  }, [])
+  const { cart, load, failed, loading } = useCart()
+  const [code, setCode] = useState('')
 
   async function updateQty(productId: number, quantity: number) {
     await fetch('/api/cart', {
@@ -35,7 +24,9 @@ export default function CartPage() {
     load()
   }
 
-  if (!loaded) return <p className="muted">Yükleniyor...</p>
+  if (failed) return <p role="alert">Sepet yüklenemedi. <button onClick={() => load()}>Tekrar dene</button></p>
+  if (!cart) return <p className="muted">Yükleniyor...</p>
+  const { items, totals } = cart
   if (items.length === 0)
     return (
       <div>
@@ -45,8 +36,6 @@ export default function CartPage() {
         </p>
       </div>
     )
-
-  const totals = calcCartTotal(items)
 
   return (
     <div>
@@ -87,13 +76,25 @@ export default function CartPage() {
       </table>
 
       <div className="totals card">
+        {totals.couponCode ? (
+          <div>
+            <span>{totals.couponCode} · {formatTL(totals.couponDiscount ?? 0)} indirim</span>
+            <button className="secondary" disabled={loading} onClick={() => { setCode(''); load('') }}>Kaldır</button>
+          </div>
+        ) : (
+          <form className="row" onSubmit={(e) => { e.preventDefault(); load(code.trim()) }}>
+            <input aria-label="Kupon kodu" placeholder="Kupon kodu" value={code} onChange={(e) => setCode(e.target.value)} />
+            <button disabled={loading || !code.trim()}>Uygula</button>
+          </form>
+        )}
+        {cart.error && <p role="alert" className="alert err">{cart.error}</p>}
         <div>
           <span>Ara toplam</span>
           <span>{formatTL(totals.subtotal)}</span>
         </div>
         {totals.discount > 0 && (
           <div>
-            <span>İndirim (%{DISCOUNT_RATE * 100})</span>
+            <span>Toplam indirim</span>
             <span>-{formatTL(totals.discount)}</span>
           </div>
         )}
@@ -105,9 +106,9 @@ export default function CartPage() {
           <span>Toplam</span>
           <span>{formatTL(totals.total)}</span>
         </div>
-        <Link href="/checkout">
+        {!loading && <Link href="/checkout">
           <button style={{ width: '100%', marginTop: 10 }}>Siparişi tamamla</button>
-        </Link>
+        </Link>}
       </div>
     </div>
   )
